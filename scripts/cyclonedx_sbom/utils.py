@@ -14,11 +14,13 @@ import os
 from pathlib import Path
 import shutil
 import subprocess
+import uuid
 
 from .constants import (
     CLI_TIMEOUT_SECONDS,
     COMMAND_ERROR_OUTPUT_MAX_CHARS,
     LEGACY_NOT_AFFECTED_DETAIL,
+    REFERENCE_NAMESPACE,
     REFERENCE_ARRAY_FIELDS,
     SUPPORTED_INPUT_VERSIONS,
 )
@@ -357,6 +359,35 @@ def component_identities(component, *, error_type=CycloneDxDocumentError):
     if cpe:
         identities.append(("cpe", cpe.strip().lower()))
     return identities
+
+
+def stable_component_bom_ref(component, source_id="", discriminator=""):
+    """Return a deterministic ref from component identity and stable scope."""
+    purl = component.get("purl")
+    if purl:
+        identity = ("purl", purl.strip(), component.get("version", ""))
+    else:
+        identity = (
+            "coordinates",
+            component.get("type", ""),
+            component.get("group", ""),
+            component.get("name", ""),
+            component.get("version", ""),
+        )
+    build_domain = next(
+        (
+            str(prop.get("value", "")).strip().lower()
+            for prop in component.get("properties", [])
+            if prop.get("name") == "BR_TYPE"
+        ),
+        "",
+    )
+    value = json.dumps(
+        (source_id, identity, build_domain, discriminator),
+        ensure_ascii=True,
+        separators=(",", ":"),
+    )
+    return f"urn:uuid:{uuid.uuid5(REFERENCE_NAMESPACE, value)}"
 
 
 def rewrite_references(value, reference_map):

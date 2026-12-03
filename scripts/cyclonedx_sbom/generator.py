@@ -440,7 +440,7 @@ def _exclude_packages(sbom, context):
 def _add_additional_packages(sbom, context):
     """Add additional packages from the CSV input to the SBOM"""
     from amendments import _parse_addl_pkg_csv
-    from .cyclonedx_sbom_v1_4 import create_component, generate_bom_ref
+    from .cyclonedx_sbom_v1_4 import create_component
 
     additional_components = []
     for name, version, license_name, release, eol, support in _parse_addl_pkg_csv(
@@ -460,7 +460,6 @@ def _add_additional_packages(sbom, context):
                 "level-of-support": support,
             },
             additional_pkg=True,
-            bom_ref=generate_bom_ref(),
         )
         additional_components.append(component)
 

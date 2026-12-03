@@ -40,6 +40,7 @@ from .utils import (
     load_cyclonedx_json,
     resolve_cyclonedx_cli,
     rewrite_references,
+    stable_component_bom_ref,
     root_component_name,
     validate_sbom,
     walk_bom_ref_objects,
@@ -151,6 +152,8 @@ def _object_identity(kind, item):
 
 def _new_bom_ref(source_id, kind, pointer, item):
     """Generate a reproducible UUID reference for an imported object."""
+    if kind == "component":
+        return stable_component_bom_ref(item, source_id)
     value = "\0".join((
         source_id,
         kind,
@@ -160,13 +163,14 @@ def _new_bom_ref(source_id, kind, pointer, item):
     return f"urn:uuid:{uuid.uuid5(REFERENCE_NAMESPACE, value)}"
 
 
-def _clean_document(document, source_id):
+def _clean_document(document, source_id, reference_source_id=None):
     """Copy an SBOM, normalize its references, and remove invalid signatures."""
     cleaned = deepcopy(document)
     _remove_signatures(cleaned, source_id)
     _deduplicate_identical_components(cleaned, source_id)
     reference_map = {}
     managed_objects = set()
+    reference_source_id = reference_source_id or source_id
 
     for kind, pointer, item in _referencable_objects(cleaned):
         managed_objects.add(id(item))
@@ -175,7 +179,9 @@ def _clean_document(document, source_id):
             raise CycloneDxCompositionError(
                 f"Duplicate bom-ref in {source_id}: {old_reference}"
             )
-        item["bom-ref"] = _new_bom_ref(source_id, kind, pointer, item)
+        item["bom-ref"] = _new_bom_ref(
+            reference_source_id, kind, pointer, item
+        )
         if old_reference:
             reference_map[old_reference] = item["bom-ref"]
 
@@ -187,7 +193,9 @@ def _clean_document(document, source_id):
             raise CycloneDxCompositionError(
                 f"Duplicate bom-ref in {source_id}: {old_reference}"
             )
-        item["bom-ref"] = _new_bom_ref(source_id, "object", pointer, item)
+        item["bom-ref"] = _new_bom_ref(
+            reference_source_id, "object", pointer, item
+        )
         if old_reference:
             reference_map[old_reference] = item["bom-ref"]
 
@@ -439,6 +447,9 @@ def compose_cyclonedx_sboms(vgls):
                     error_type=CycloneDxCompositionError,
                 ),
                 child.source_id,
+                reference_source_id=(
+                    "child:" + str(child.original_path.resolve())
+                ),
             )
             _attach_child(parent, child_document, parent_index, child)
             child_documents.append(child_document)

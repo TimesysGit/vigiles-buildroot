@@ -28,26 +28,16 @@ from .constants import (
     LEGACY_HASH_ALGORITHMS,
     LEGACY_NOT_AFFECTED_DETAIL,
     LEGACY_SCHEMA_URL,
+    REFERENCE_NAMESPACE,
 )
+from .utils import stable_component_bom_ref
 
 
-def generate_bom_ref():
-    """Return a new component reference value."""
-    return str(uuid.uuid4()).upper()
-
-
-def generate_bom_refs(packages):
-    """Assign a new component reference to every package name."""
-    return {package: generate_bom_ref() for package in packages}
-
-
-def get_bom_ref(bom_refs, package):
-    """Return the existing package reference or create and store one."""
-    bom_ref = bom_refs.get(package)
-    if not bom_ref:
-        bom_ref = generate_bom_ref()
-        bom_refs[package] = bom_ref
-    return bom_ref
+def generate_bom_ref(identity=None):
+    """Return a stable ref when identity is supplied, otherwise a UUID4."""
+    if identity is None:
+        return str(uuid.uuid4()).upper()
+    return f"urn:uuid:{uuid.uuid5(REFERENCE_NAMESPACE, str(identity))}"
 
 
 def get_dependency_names(dependencies):
@@ -137,12 +127,11 @@ def _properties(package):
     )
 
 
-def create_component(vgls, package_name, package, additional_pkg=False, bom_ref=None):
+def create_component(vgls, package_name, package, additional_pkg=False):
     """Create a CycloneDX component from Vigiles package metadata."""
     name = package.get("name", package_name)
     version = package.get("cve_version", package.get("version"))
     component = {
-        "bom-ref": bom_ref or get_bom_ref(vgls["bom_refs"], name),
         "type": _component_type(package),
         "name": name,
     }
@@ -175,6 +164,12 @@ def create_component(vgls, package_name, package, additional_pkg=False, bom_ref=
     properties = _properties(package)
     if properties:
         component["properties"] = properties
+    component["bom-ref"] = stable_component_bom_ref(
+        component,
+        discriminator=(
+            "additional:" if additional_pkg else "package:"
+        ) + package_name,
+    )
     return component
 
 
@@ -192,7 +187,12 @@ def create_vulnerability(cve, status, component=None, detail=None):
         analysis["detail"] = detail
 
     vulnerability = {
-        "bom-ref": generate_bom_ref(),
+        "bom-ref": generate_bom_ref((
+            "vulnerability",
+            cve,
+            status,
+            component.get("bom-ref") if component else "",
+        )),
         "id": cve,
         "analysis": analysis,
     }
@@ -222,12 +222,6 @@ def create_cyclonedx_sbom(vgls):
     excluded_packages = _get_excld_packages(vgls["excld"])
     _filter_excluded_packages(vgls["packages"], excluded_packages)
 
-    package_names = [
-        package.get("name", key)
-        for key, package in vgls.get("packages", {}).items()
-    ]
-    vgls["bom_refs"] = generate_bom_refs(package_names)
-
     root_name = vgls.get("project_name") or VIGILES_DEFAULT_IMAGE
     root_version = (
         vgls.get("project_version")
@@ -236,7 +230,7 @@ def create_cyclonedx_sbom(vgls):
     root_component = create_component(vgls, root_name, {
         "type": "firmware",
         "version": root_version,
-    }, bom_ref=generate_bom_ref())
+    })
 
     package_components = []
     components_by_name = {}
@@ -335,5 +329,4 @@ def create_cyclonedx_sbom(vgls):
             key=lambda item: (item["id"], item["bom-ref"]),
         )
 
-    del vgls["bom_refs"]
     return document
