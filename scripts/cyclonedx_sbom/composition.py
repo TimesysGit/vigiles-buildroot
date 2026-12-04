@@ -204,8 +204,8 @@ def _clean_document(document, source_id, reference_source_id=None):
 
 
 def _index_parent_components(parent):
-    """Index parent component references by normalized PURL and CPE."""
-    index = {"purl": {}, "cpe": {}}
+    """Index parent references by PURL or package coordinates."""
+    index = {"purl": {}, "coordinates": {}}
     for _, component in component_objects(parent):
         for identity_kind, identity in _component_identities(component):
             index[identity_kind].setdefault(identity, set()).add(

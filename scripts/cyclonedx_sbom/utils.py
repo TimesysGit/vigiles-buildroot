@@ -337,7 +337,7 @@ def walk_bom_ref_objects(value, pointer=""):
 
 
 def component_identities(component, *, error_type=CycloneDxDocumentError):
-    """Return normalized PURL and CPE identities for a component."""
+    """Return available PURL and package-coordinate identities."""
     identities = []
     purl = component.get("purl")
     if purl:
@@ -355,9 +355,11 @@ def component_identities(component, *, error_type=CycloneDxDocumentError):
             raise error_type(f"Invalid component PURL: {purl}") from exc
         identities.append(("purl", normalized))
 
-    cpe = component.get("cpe")
-    if cpe:
-        identities.append(("cpe", cpe.strip().lower()))
+    coordinates = tuple(
+        component.get(field, "")
+        for field in ("type", "group", "name", "version")
+    )
+    identities.append(("coordinates", coordinates))
     return identities
 
 

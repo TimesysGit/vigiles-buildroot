@@ -39,7 +39,7 @@ from .utils import (
 
 
 def _component_identities(component):
-    """Return validated strong identities for a component."""
+    """Return validated PURL or package-coordinate identities."""
     return component_identities(
         component,
         error_type=CycloneDxValidationError,
@@ -77,7 +77,7 @@ def _components_can_merge(first, second):
     """Return whether identities and Buildroot domains permit a merge."""
     first_ids = dict(_component_identities(first))
     second_ids = dict(_component_identities(second))
-    for identity_kind in {"purl", "cpe"}:
+    for identity_kind in {"purl", "coordinates"}:
         if (
             identity_kind in first_ids
             and identity_kind in second_ids
@@ -122,7 +122,7 @@ def _deduplicate_components(document):
     """Deduplicate compatible strongly identified components in place."""
     components, containment_edges = _flatten_components(document)
     canonical = []
-    indexes = {"purl": {}, "cpe": {}}
+    indexes = {"purl": {}, "coordinates": {}}
     reference_map = {}
 
     for component in components:
@@ -154,7 +154,7 @@ def _deduplicate_components(document):
             if conflict:
                 raise CycloneDxValidationError(
                     "Conflicting component metadata for strong identity "
-                    f"{identities[0]} in field {conflict}"
+                    f"{identities[0][1]} in field {conflict}"
                 )
             reference_map[component["bom-ref"]] = merged["bom-ref"]
             canonical[index] = merged
