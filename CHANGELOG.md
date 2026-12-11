@@ -1,5 +1,12 @@
 # Changelog
 
+## [v1.28.0] - 2026-12-11
+
+### Changed
+
+* cyclonedx: Generate stable `bom-ref` values from component identity.
+* cyclonedx_merge: Match and merge SBOM components by PURL or package coordinates instead of CPE.
+
 ## [v1.27.0] - 2026-11-10
 
 ### Added
